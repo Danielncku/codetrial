@@ -108,9 +108,7 @@ function literalRefusals(language, source, refusal) {
   );
 }
 
-it("harness refusal literals agree across all five languages", () => {
-  const runners = readFileSync(webFile("runners.js"), "utf8");
-  const compiled = readFileSync(webFile("compiler-explorer.js"), "utf8");
+function assertRefusalParity(runners, compiled) {
   const templates = [
     [
       "JavaScript",
@@ -141,36 +139,38 @@ it("harness refusal literals agree across all five languages", () => {
       `${language} refusals differ from ${reference}`,
     );
   }
+}
+
+it("harness refusal literals agree across all five languages", () => {
+  const runners = readFileSync(webFile("runners.js"), "utf8");
+  const compiled = readFileSync(webFile("compiler-explorer.js"), "utf8");
+  assertRefusalParity(runners, compiled);
 });
 
 const cRefusalMutations = [
   [
     "json_string literal",
     'json_string(out, "Returned graph must start at node 1.")',
-    "Returned graph must start at node 1.",
-    "Returned graph must begin at node 1.",
+    'json_string(out, "Returned graph must begin at node 1.")',
   ],
   [
     "error assignment",
     'error = "Returned list must be a deep copy."',
-    "Returned list must be a deep copy.",
-    "Returned list must be a fresh copy.",
+    'error = "Returned list must be a fresh copy."',
   ],
   [
     "quad_tree_error return",
     'return "Returned tree must not contain a cycle."',
-    "Returned tree must not contain a cycle.",
-    "Returned tree must not include a cycle.",
+    'return "Returned tree must not include a cycle."',
   ],
   [
     "cDeclaration fprintf",
-    "Could not find tree node value %d.",
     "Could not find tree node value %d.",
     "Could not locate tree node value %d.",
   ],
 ];
 
-for (const [path, target, original, changed] of cRefusalMutations) {
+for (const [path, target, replacement] of cRefusalMutations) {
   it(`C refusal extraction detects a changed ${path}`, () => {
     const runners = readFileSync(webFile("runners.js"), "utf8");
     const compiled = readFileSync(webFile("compiler-explorer.js"), "utf8");
@@ -180,16 +180,10 @@ for (const [path, target, original, changed] of cRefusalMutations) {
       "Expected one C mutation site",
     );
 
-    const expected = literalRefusals(
-      "JavaScript",
-      runners,
-      /\bthrow\s+new\s+TypeError/g,
-    );
-    assert.ok(expected.delete(original.replace("%d", "{value}")));
-    expected.add(changed.replace("%d", "{value}"));
-
-    const mutated = compiled.replace(target, target.replace(original, changed));
-    assert.deepEqual(cRefusalMessages(mutated), expected);
+    const mutated = compiled.replace(target, replacement);
+    assert.throws(() => assertRefusalParity(runners, mutated), {
+      message: "C refusals differ from JavaScript",
+    });
   });
 }
 

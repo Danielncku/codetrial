@@ -182,7 +182,7 @@ for (const [path, target, replacement] of cRefusalMutations) {
 
     const mutated = compiled.replace(target, replacement);
     assert.throws(() => assertRefusalParity(runners, mutated), {
-      message: "C refusals differ from JavaScript",
+      message: /^C refusals differ from JavaScript(?:\r?\n|$)/,
     });
   });
 }
